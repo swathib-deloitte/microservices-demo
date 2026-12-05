@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build-docker-images:
-    name: Build ${{ matrix.service }}
+    name: Build and Push ${{ matrix.service }}
     runs-on: ubuntu-latest
 
     strategy:
@@ -61,17 +61,29 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Build Docker image
         env:
           SERVICE: ${{ matrix.service }}
           DOCKERFILE: ${{ matrix.dockerfile }}
           BUILD_CONTEXT: ${{ matrix.context }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
           docker build \
             -f "$DOCKERFILE" \
-            -t "$SERVICE:$IMAGE_TAG" \
+            -t "$DOCKERHUB_USERNAME/$SERVICE:$IMAGE_TAG" \
             "$BUILD_CONTEXT"
 
-      - name: Confirm image build
-        run: echo "Docker image for ${{ matrix.service }} built successfully"
+      - name: Push Docker image to Docker Hub
+        env:
+          SERVICE: ${{ matrix.service }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker push "$DOCKERHUB_USERNAME/$SERVICE:$IMAGE_TAG"
